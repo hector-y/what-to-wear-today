@@ -398,52 +398,111 @@
         updateTime(); // Refresh date with new language
     }
 
-    // --- 模擬天氣數據（避免 CORS 問題）---
-    const mockWeatherData = {
-        "taipei": { temp: 24, weathercode: 0, windspeed: 15, precipitation: 0.0 },
-        "tokyo":   { temp: 18, weathercode: 1, windspeed: 10, precipitation: 0.0 },
-        "shanghai":{ temp: 26, weathercode: 51, windspeed: 20, precipitation: 2.5 },
+// --- Open-Meteo Real Weather API ---
+
+async function getWeather() {
+  const cityInput = document
+    .getElementById('cityInput')
+    .value.trim();
+
+  if (!cityInput) return;
+
+  const t = translations[currentLang];
+
+  document.getElementById('errorMsg').classList.add('hidden');
+  document.getElementById('resultBox').style.display = 'none';
+
+  const loading = document.getElementById('loadingText');
+  loading.classList.remove('hidden');
+  loading.classList.add('flex');
+
+  const btn = document.getElementById('submitBtn');
+  const originalText = btn.textContent;
+
+  btn.textContent = t.loading + "...";
+  btn.disabled = true;
+
+  try {
+    // 1. 將城市名稱轉換為經緯度
+    const geoURL = new URL(
+      "https://geocoding-api.open-meteo.com/v1/search"
+    );
+
+    geoURL.search = new URLSearchParams({
+      name: cityInput,
+      count: "1",
+      language: "zh",
+      format: "json"
+    });
+
+    const geoResponse = await fetch(geoURL);
+
+    if (!geoResponse.ok) {
+      throw new Error("城市搜尋失敗");
+    }
+
+    const geoData = await geoResponse.json();
+
+    if (!geoData.results || geoData.results.length === 0) {
+      throw new Error("找不到這個城市，請重新輸入");
+    }
+
+    const city = geoData.results[0];
+
+    // 2. 根據經緯度取得真實天氣
+    const weatherURL = new URL(
+      "https://api.open-meteo.com/v1/forecast"
+    );
+
+    weatherURL.search = new URLSearchParams({
+      latitude: city.latitude,
+      longitude: city.longitude,
+      current: [
+        "temperature_2m",
+        "weather_code",
+        "wind_speed_10m",
+        "precipitation"
+      ].join(","),
+      timezone: "auto"
+    });
+
+    const weatherResponse = await fetch(weatherURL);
+
+    if (!weatherResponse.ok) {
+      throw new Error("天氣資料取得失敗");
+    }
+
+    const weatherData = await weatherResponse.json();
+    const current = weatherData.current;
+
+    // 3. 轉換成原本 updateUI() 使用的資料格式
+    const realWeather = {
+      temp: current.temperature_2m,
+      weathercode: current.weather_code,
+      windspeed: current.wind_speed_10m,
+      precipitation: current.precipitation
     };
 
-    async function getWeather() {
-        const cityInput = document.getElementById('cityInput').value.trim().toLowerCase();
-        if (!cityInput) return;
+    // 4. 更新原本的天氣及穿搭介面
+    updateUI(cityInput, realWeather);
 
-        const t = translations[currentLang];
-        
-        document.getElementById('errorMsg').classList.add('hidden');
-        document.getElementById('resultBox').style.display = 'none';
-        document.getElementById('loadingText').classList.remove('hidden');
-        document.getElementById('loadingText').classList.add('flex');
-        
-        const btn = document.getElementById('submitBtn');
-        const originalText = btn.textContent;
-        btn.textContent = t.loading + "...";
-        btn.classList.add('opacity-75');
-        btn.disabled = true;
+  } catch (err) {
+    console.error("Weather API Error:", err);
 
-        setTimeout(() => {
-            try {
-                const cityData = mockWeatherData[cityInput];
-                
-                if (cityData) {
-                    updateUI(cityInput, cityData);
-                } else {
-                    throw new Error(t.error + "（模擬數據庫未找到該城市）");
-                }
-            } catch (err) {
-                document.getElementById('loadingText').classList.add('hidden');
-                const errorMsg = document.getElementById('errorMsg');
-                const errorText = document.getElementById('errorText');
-                errorText.textContent = err.message;
-                errorMsg.classList.remove('hidden');
-            } finally {
-                btn.textContent = originalText;
-                btn.classList.remove('opacity-75');
-                btn.disabled = false;
-            }
-        }, 1500);
-    }
+    document.getElementById('errorText').textContent =
+      err.message;
+
+    document.getElementById('errorMsg').classList.remove('hidden');
+
+  } finally {
+    loading.classList.add('hidden');
+    loading.classList.remove('flex');
+
+    btn.textContent = originalText;
+    btn.disabled = false;
+  }
+}
+
 
     function updateUI(city, weather) {
         const resultBox = document.getElementById('resultBox');
