@@ -60,6 +60,15 @@
     }
     body.dark .search-row input { background:rgba(0,0,0,.16); }
     .primary { color:white; border:0; background:linear-gradient(135deg,#367fbd,#655bc7); font-weight:700; padding-inline:20px; }
+    .location-button { white-space:nowrap; font-weight:650; }
+    .hourly-wrap { overflow-x:auto; padding-bottom:7px; scrollbar-width:thin; }
+    .hourly { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(82px,1fr); gap:9px; }
+    .hour { min-width:82px; text-align:center; border-radius:17px; padding:13px 8px; background:rgba(255,255,255,.2); border:1px solid var(--line); }
+    body.dark .hour { background:rgba(0,0,0,.12); }
+    .hour-time { color:var(--muted); font-size:12px; }
+    .hour-icon { font-size:24px; margin:9px 0; }
+    .hour-temp { font-size:17px; font-weight:750; }
+    .hour-rain { color:var(--muted); font-size:11px; margin-top:6px; }
     .meta-row { display:flex; justify-content:space-between; gap:12px; color:var(--muted); font-size:13px; margin-top:12px; flex-wrap:wrap; }
     .status { min-height:22px; margin-top:10px; color:var(--muted); font-size:13px; }
     .status.error { color:#b42335; }
@@ -107,6 +116,7 @@
       .outfit-list { grid-template-columns:1fr; }
       .search-row { flex-direction:column; }
       .search-row button { width:100%; }
+      .hourly { grid-auto-columns:82px; }
     }
     @media(max-width:390px) { .stats { grid-template-columns:repeat(2,1fr); } .day-icon{font-size:21px} }
   </style>
@@ -135,6 +145,7 @@
       <form id="searchForm" class="search-row">
         <input id="cityInput" type="search" value="Tokyo" placeholder="輸入城市，例如 Tokyo、Taipei、台北" autocomplete="off" required>
         <button class="primary" id="searchButton" type="submit">查詢天氣</button>
+        <button class="location-button" id="locationButton" type="button" title="使用目前位置">⌖ <span id="locationButtonText">目前位置</span></button>
       </form>
       <div class="meta-row">
         <span id="timeText">正在讀取本地時間…</span>
@@ -161,6 +172,16 @@
           <div class="stat"><div class="stat-label" id="uvLabel">紫外線</div><div class="stat-value" id="uv">--</div></div>
         </div>
       </div>
+
+      <section class="glass-card section">
+        <div class="section-heading">
+          <h2 id="hourlyTitle">未來 24 小時</h2>
+          <span class="small-muted" id="hourlyNote">逐時溫度 / 降雨機率</span>
+        </div>
+        <div class="hourly-wrap">
+          <div class="hourly" id="hourlyForecast"></div>
+        </div>
+      </section>
 
       <section class="glass-card section">
         <div class="section-heading">
@@ -191,6 +212,8 @@ const i18n = {
     eyebrow:"LIVE WEATHER · DAILY OUTFIT", title:"今天怎麼穿？", subtitle:"依照真實天氣，找到今天最舒服的穿搭。",
     placeholder:"輸入城市，例如 Tokyo、Taipei、台北", search:"查詢天氣", loading:"正在取得真實天氣資料…",
     time:"本地時間", humidity:"濕度", wind:"風速", rain:"降雨量", uv:"紫外線",
+    locate:"目前位置", locating:"正在取得位置…", locationDenied:"無法取得位置，請允許瀏覽器使用定位功能。",
+    hourly:"未來 24 小時", hourlyNote:"逐時溫度 / 降雨機率",
     forecast:"未來 5 天", forecastNote:"每日最高 / 最低溫", outfit:"今日穿搭建議", outfitNote:"根據即時天氣生成",
     feels:"體感溫度", noCity:"找不到這個城市，請嘗試英文城市名稱。", failed:"天氣資料載入失敗，請稍後再試。",
     source:"天氣資料 · Open-Meteo", footer:"天氣資料由 Open-Meteo 提供 · 免費非商業使用條款請參閱官方網站",
@@ -209,6 +232,8 @@ const i18n = {
     eyebrow:"LIVE WEATHER · DAILY OUTFIT", title:"今天怎么穿？", subtitle:"根据真实天气，找到今天最舒适的穿搭。",
     placeholder:"输入城市，例如 Tokyo、Taipei、台北", search:"查询天气", loading:"正在获取真实天气数据…",
     time:"当地时间", humidity:"湿度", wind:"风速", rain:"降水量", uv:"紫外线",
+    locate:"当前位置", locating:"正在获取位置…", locationDenied:"无法获取位置，请允许浏览器使用定位功能。",
+    hourly:"未来 24 小时", hourlyNote:"逐时温度 / 降雨概率",
     forecast:"未来 5 天", forecastNote:"每日最高 / 最低温", outfit:"今日穿搭建议", outfitNote:"根据实时天气生成",
     feels:"体感温度", noCity:"找不到这个城市，请尝试英文城市名称。", failed:"天气数据加载失败，请稍后再试。",
     source:"天气数据 · Open-Meteo", footer:"天气数据由 Open-Meteo 提供 · 免费非商业使用条款请参阅官方网站",
@@ -224,6 +249,8 @@ const i18n = {
     eyebrow:"LIVE WEATHER · DAILY OUTFIT", title:"What to Wear Today?", subtitle:"Dress comfortably with recommendations based on real weather.",
     placeholder:"Enter a city, e.g. Tokyo, Taipei, London", search:"Get Weather", loading:"Loading live weather…",
     time:"Local time", humidity:"Humidity", wind:"Wind", rain:"Precipitation", uv:"UV index",
+    locate:"My location", locating:"Getting location…", locationDenied:"Location unavailable. Please allow location access in your browser.",
+    hourly:"Next 24 Hours", hourlyNote:"Hourly temperature / precipitation chance",
     forecast:"Next 5 Days", forecastNote:"Daily high / low", outfit:"Today's Outfit", outfitNote:"Based on live weather",
     feels:"Feels like", noCity:"City not found. Try an English city name.", failed:"Could not load weather. Please try again.",
     source:"Weather data · Open-Meteo", footer:"Weather data provided by Open-Meteo · See its website for free non-commercial terms",
@@ -263,6 +290,9 @@ function applyLanguage(){
   document.getElementById("subtitle").textContent=x.subtitle;
   document.getElementById("cityInput").placeholder=x.placeholder;
   document.getElementById("searchButton").textContent=x.search;
+  document.getElementById("locationButtonText").textContent=x.locate;
+  document.getElementById("hourlyTitle").textContent=x.hourly;
+  document.getElementById("hourlyNote").textContent=x.hourlyNote;
   document.getElementById("humidityLabel").textContent=x.humidity;
   document.getElementById("windLabel").textContent=x.wind;
   document.getElementById("rainLabel").textContent=x.rain;
@@ -306,6 +336,50 @@ function renderForecast(daily){
     root.appendChild(node);
   });
 }
+
+function renderHourly(hourly, current, timezone){
+  const root = document.getElementById("hourlyForecast");
+  root.innerHTML = "";
+  const times = hourly.time || [];
+  const currentHour = String(current.time || "").slice(0, 13);
+  let startIndex = times.findIndex(value => value.slice(0, 13) === currentHour);
+  if(startIndex < 0) {
+    const now = Date.now();
+    startIndex = times.findIndex(value => new Date(value.replace(" ", "T")).getTime() >= now);
+    if(startIndex < 0) startIndex = 0;
+  }
+
+  times.slice(startIndex, startIndex + 24).forEach((time, offset) => {
+    const i = startIndex + offset;
+    const [icon] = weatherInfo(hourly.weather_code[i]);
+    const date = new Date(time.replace(" ", "T"));
+    const label = offset === 0
+      ? (language === "en" ? "Now" : (language === "zh-CN" ? "现在" : "現在"))
+      : new Intl.DateTimeFormat(language === "en" ? "en-US" : language, {
+          hour:"2-digit", minute:"2-digit", hour12:false,
+          timeZone: timezone || Intl.DateTimeFormat().resolvedOptions().timeZone
+        }).format(date);
+
+    const rain = hourly.precipitation_probability?.[i];
+    const node = document.createElement("div");
+    node.className = "hour";
+    const timeEl = document.createElement("div");
+    timeEl.className = "hour-time";
+    timeEl.textContent = label;
+    const iconEl = document.createElement("div");
+    iconEl.className = "hour-icon";
+    iconEl.textContent = icon;
+    const tempEl = document.createElement("div");
+    tempEl.className = "hour-temp";
+    tempEl.textContent = `${Math.round(hourly.temperature_2m[i])}°`;
+    const rainEl = document.createElement("div");
+    rainEl.className = "hour-rain";
+    rainEl.textContent = rain == null ? "—" : `${Math.round(rain)}% ☂`;
+    node.append(timeEl, iconEl, tempEl, rainEl);
+    root.appendChild(node);
+  });
+}
+
 function renderOutfit(current, daily){
   const x=t(), c=x.clothes, items=[];
   const temp=current.apparent_temperature ?? current.temperature_2m;
@@ -341,68 +415,41 @@ function renderWeather(data){
   document.getElementById("rain").textContent=`${Number(current.precipitation).toFixed(1)} mm`;
   const uv=daily.uv_index_max?.[0];
   document.getElementById("uv").textContent=uv == null ? "—" : uv.toFixed(1);
+  renderHourly(weather.hourly, current, weather.timezone);
   renderForecast(daily);
   renderOutfit(current,daily);
   updateClock(weather.timezone);
   document.getElementById("results").style.display="block";
 }
-
-
-async function searchCity(name) {
+async function searchCity(name){
   const input = name.trim();
-
   const countryMap = {
-    "tokyo": "JP",
-    "seattle": "US",
-    "taipei": "TW",
-    "台北": "TW",
-    "shanghai": "CN",
-    "上海": "CN",
-    "london": "GB",
-    "paris": "FR",
-    "new york": "US"
+    "tokyo":"JP", "seattle":"US", "taipei":"TW", "台北":"TW",
+    "shanghai":"CN", "上海":"CN", "london":"GB", "paris":"FR",
+    "new york":"US"
   };
-
-  const url = new URL(
-    "https://geocoding-api.open-meteo.com/v1/search"
-  );
-
   const params = {
-    name: input,
-    count: "10",
-    language: language === "en" ? "en" : "zh",
-    format: "json"
+    name:input, count:"10",
+    language:language==="en"?"en":"zh", format:"json"
   };
+  const countryCode = countryMap[input.toLowerCase()];
+  if(countryCode) params.countryCode = countryCode;
 
-  const countryCode =
-    countryMap[input.toLowerCase()];
-
-  if (countryCode) {
-    params.countryCode = countryCode;
-  }
-
-  url.search = new URLSearchParams(params);
-
-  const response = await fetch(url);
-
-  if (!response.ok) {
-    throw new Error("City search failed");
-  }
-
-  const data = await response.json();
-
-  if (!data.results?.length) {
-    throw new Error(t().noCity);
-  }
-
-  return data.results[0];
+  const url=new URL(GEO_API);
+  url.search=new URLSearchParams(params);
+  const response=await fetch(url);
+  if(!response.ok) throw new Error("Geocoding request failed");
+  const json=await response.json();
+  if(!json.results?.length) throw new Error(t().noCity);
+  const exact=json.results.find(item=>item.name.toLowerCase()===input.toLowerCase());
+  return exact || json.results[0];
 }
-
 async function getWeather(cityName){
   const url=new URL(API);
   url.search=new URLSearchParams({
     latitude:cityName.latitude, longitude:cityName.longitude,
     current:"temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m",
+    hourly:"temperature_2m,precipitation_probability,weather_code",
     daily:"weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max",
     forecast_days:"5", timezone:"auto"
   });
@@ -433,7 +480,53 @@ async function handleSearch(event){
     button.textContent=t().search;
   }
 }
+
+async function loadCurrentLocation(){
+  const button = document.getElementById("locationButton");
+  const originalText = t().locate;
+  if(!navigator.geolocation){
+    setStatus(t().locationDenied, true);
+    return;
+  }
+
+  button.disabled = true;
+  document.getElementById("locationButtonText").textContent = t().locating;
+  setStatus(t().locating);
+
+  navigator.geolocation.getCurrentPosition(async position => {
+    try {
+      const place = {
+        name: language === "en" ? "Current location" :
+              (language === "zh-CN" ? "当前位置" : "目前位置"),
+        country: "",
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude
+      };
+      const weather = await getWeather(place);
+      latestWeather = { place, weather };
+      renderWeather(latestWeather);
+      setStatus("");
+    } catch(error) {
+      console.error(error);
+      setStatus(t().failed, true);
+    } finally {
+      button.disabled = false;
+      document.getElementById("locationButtonText").textContent = originalText;
+    }
+  }, error => {
+    console.warn("Geolocation error:", error);
+    setStatus(t().locationDenied, true);
+    button.disabled = false;
+    document.getElementById("locationButtonText").textContent = originalText;
+  }, {
+    enableHighAccuracy: false,
+    timeout: 12000,
+    maximumAge: 300000
+  });
+}
+
 document.getElementById("searchForm").addEventListener("submit",handleSearch);
+document.getElementById("locationButton").addEventListener("click",loadCurrentLocation);
 document.getElementById("language").addEventListener("change",event=>{
   language=event.target.value;
   applyLanguage();
