@@ -346,16 +346,47 @@ function renderWeather(data){
   updateClock(weather.timezone);
   document.getElementById("results").style.display="block";
 }
-async function searchCity(name){
-  const url=new URL(GEO_API);
-  url.search=new URLSearchParams({name,count:"5",language:language==="en"?"en":"zh",format:"json"});
-  const response=await fetch(url);
-  if(!response.ok) throw new Error("Geocoding request failed");
-  const json=await response.json();
-  if(!json.results?.length) throw new Error(t().noCity);
-  const exact=json.results.find(item=>item.name.toLowerCase()===name.toLowerCase());
-  return exact || json.results[0];
+
+async function searchCity(name) {
+  const url = new URL(
+    "https://geocoding-api.open-meteo.com/v1/search"
+  );
+
+  const params = {
+    name,
+    count: "10",
+    language: language === "en" ? "en" : "zh",
+    format: "json"
+  };
+
+  // Tokyo 預設優先搜尋日本
+  if (name.trim().toLowerCase() === "tokyo") {
+    params.countryCode = "JP";
+  }
+
+  url.search = new URLSearchParams(params);
+
+  const response = await fetch(url);
+
+  if (!response.ok) {
+    throw new Error("城市搜尋失敗");
+  }
+
+  const data = await response.json();
+
+  if (!data.results || data.results.length === 0) {
+    throw new Error(t().noCity);
+  }
+
+  // 優先選擇完全符合城市名稱的結果
+  const exact = data.results.find(
+    item => item.name.toLowerCase() ===
+            name.trim().toLowerCase()
+  );
+
+  return exact || data.results[0];
 }
+
 async function getWeather(cityName){
   const url=new URL(API);
   url.search=new URLSearchParams({
