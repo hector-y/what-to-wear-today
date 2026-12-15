@@ -613,26 +613,52 @@ function renderWeather(data){
 }
 async function searchCity(name){
   const input = name.trim();
-  const countryMap = {
-    "tokyo":"JP", "seattle":"US", "taipei":"TW", "台北":"TW",
+  const normalized = input.toLocaleLowerCase();
+
+  // Known aliases are pinned to their intended country so the same city
+  // resolves to the same coordinates regardless of Chinese/English input.
+  const cityAliases = {
+    "weifang":"CN", "潍坊":"CN", "濰坊":"CN",
+    "tokyo":"JP", "東京":"JP", "东京":"JP",
+    "seattle":"US", "taipei":"TW", "台北":"TW",
     "shanghai":"CN", "上海":"CN", "london":"GB", "paris":"FR",
     "new york":"US"
   };
   const params = {
     name:input, count:"10",
-    language:language==="en"?"en":"zh", format:"json"
+    language:"en", format:"json"
   };
-  const countryCode = countryMap[input.toLowerCase()];
+  const countryCode = cityAliases[normalized];
   if(countryCode) params.countryCode = countryCode;
 
-  const url=new URL(GEO_API);
-  url.search=new URLSearchParams(params);
-  const response=await fetch(url);
+  const url = new URL(GEO_API);
+  url.search = new URLSearchParams(params);
+  const response = await fetch(url);
   if(!response.ok) throw new Error("Geocoding request failed");
-  const json=await response.json();
+  const json = await response.json();
   if(!json.results?.length) throw new Error(t().noCity);
-  const exact=json.results.find(item=>item.name.toLowerCase()===input.toLowerCase());
-  return exact || json.results[0];
+
+  let candidates = json.results;
+  if(countryCode){
+    candidates = candidates.filter(item =>
+      (item.country_code || "").toUpperCase() === countryCode
+    );
+  }
+  if(!candidates.length) throw new Error(t().noCity);
+
+  // Prefer exact city-name matches; otherwise choose the most relevant
+  // result from the requested country, never an unrelated first result.
+  const exact = candidates.find(item =>
+    (item.name || "").toLocaleLowerCase() === normalized
+  );
+  const selected = exact || candidates[0];
+
+  // Keep the resolved place coordinates together for every forecast call.
+  return {
+    ...selected,
+    latitude:Number(selected.latitude),
+    longitude:Number(selected.longitude)
+  };
 }
 async function getWeather(cityName){
   const url=new URL(API);
@@ -647,8 +673,10 @@ async function getWeather(cityName){
   if(!response.ok) throw new Error("Forecast request failed");
   return response.json();
 }
+let searchRequestId = 0;
 async function handleSearch(event){
   event?.preventDefault();
+  const requestId = ++searchRequestId;
   const input=document.getElementById("cityInput");
   const button=document.getElementById("searchButton");
   const name=input.value.trim();
@@ -659,15 +687,20 @@ async function handleSearch(event){
   try{
     const place=await searchCity(name);
     const weather=await getWeather(place);
+    // Ignore stale responses if the user submitted a newer city meanwhile.
+    if(requestId !== searchRequestId) return;
     latestWeather={place,weather};
     renderWeather(latestWeather);
     setStatus("");
   }catch(error){
     console.error(error);
-    setStatus(error.message===t().noCity ? error.message : t().failed, true);
+    if(requestId === searchRequestId)
+      setStatus(error.message===t().noCity ? error.message : t().failed, true);
   }finally{
-    button.disabled=false;
-    button.textContent=t().search;
+    if(requestId === searchRequestId){
+      button.disabled=false;
+      button.textContent=t().search;
+    }
   }
 }
 
