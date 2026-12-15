@@ -103,6 +103,32 @@
     .outfit-title { font-size:13px; color:var(--muted); font-weight:700; margin-bottom:4px; }
     .outfit-text { font-size:14px; line-height:1.5; }
     footer { text-align:center; color:var(--muted); font-size:11px; margin-top:20px; }
+
+    .style-controls { display:flex; flex-wrap:wrap; gap:8px; margin:4px 0 16px; }
+    .style-chip { border-radius:999px; padding:9px 14px; font-size:13px; }
+    .style-chip.active { color:#fff; background:linear-gradient(135deg,#367fbd,#655bc7); border-color:transparent; }
+    .outfit-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+    .look-card { overflow:hidden; border:1px solid var(--line); border-radius:22px; background:rgba(255,255,255,.2); }
+    body.dark .look-card { background:rgba(0,0,0,.13); }
+    .look-art { min-height:210px; display:flex; align-items:center; justify-content:center; padding:12px; background:linear-gradient(145deg,rgba(255,255,255,.24),rgba(255,255,255,.07)); }
+    .look-art svg { width:100%; max-width:290px; height:210px; display:block; }
+    .look-content { padding:15px; }
+    .look-kicker { color:var(--muted); font-size:11px; letter-spacing:.1em; text-transform:uppercase; font-weight:750; }
+    .look-title { font-size:18px; font-weight:800; margin:5px 0 7px; }
+    .look-description { color:var(--muted); font-size:13px; line-height:1.55; min-height:40px; }
+    .look-tags { display:flex; flex-wrap:wrap; gap:6px; margin-top:11px; }
+    .look-tag { border:1px solid var(--line); border-radius:999px; padding:5px 8px; font-size:11px; color:var(--muted); }
+    .look-items { display:grid; gap:8px; margin-top:13px; }
+    .look-item { display:grid; grid-template-columns:27px 1fr; gap:8px; font-size:12px; line-height:1.45; }
+    .look-item strong { display:block; font-size:11px; color:var(--muted); margin-bottom:1px; }
+    .weather-tip { margin-top:14px; padding:13px 15px; border:1px solid var(--line); border-radius:16px; color:var(--muted); font-size:13px; line-height:1.55; }
+    .look-card.featured { outline:2px solid rgba(67,123,190,.45); }
+    @media(max-width:650px) {
+      .outfit-grid { grid-template-columns:1fr; }
+      .look-art { min-height:190px; }
+      .look-art svg { height:190px; }
+    }
+
     .hidden { display:none !important; }
     @media(max-width:650px) {
       body { padding:18px 13px 36px; }
@@ -191,12 +217,20 @@
         <div class="forecast" id="forecast"></div>
       </section>
 
-      <section class="glass-card section">
+      <section class="glass-card section" id="smartOutfitSection">
         <div class="section-heading">
-          <h2 id="outfitTitle">今日穿搭建議</h2>
-          <span class="small-muted" id="outfitNote">根據即時天氣生成</span>
+          <h2 id="outfitTitle">智慧穿搭推薦</h2>
+          <span class="small-muted" id="outfitNote">依天氣 × 風格生成完整搭配</span>
         </div>
-        <div class="outfit-list" id="outfitList"></div>
+        <div class="style-controls" id="styleControls" role="group" aria-label="穿搭風格">
+          <button type="button" class="style-chip active" data-style="all">全部風格</button>
+          <button type="button" class="style-chip" data-style="daily">Daily</button>
+          <button type="button" class="style-chip" data-style="minimal">日系極簡</button>
+          <button type="button" class="style-chip" data-style="smart">Smart Casual</button>
+          <button type="button" class="style-chip" data-style="workwear">Workwear</button>
+        </div>
+        <div class="outfit-grid" id="outfitGrid"></div>
+        <div class="weather-tip" id="weatherTip"></div>
       </section>
     </section>
 
@@ -214,7 +248,11 @@ const i18n = {
     time:"本地時間", humidity:"濕度", wind:"風速", rain:"降雨量", uv:"紫外線",
     locate:"目前位置", locating:"正在取得位置…", locationDenied:"無法取得位置，請允許瀏覽器使用定位功能。",
     hourly:"未來 24 小時", hourlyNote:"逐時溫度 / 降雨機率",
-    forecast:"未來 5 天", forecastNote:"每日最高 / 最低溫", outfit:"今日穿搭建議", outfitNote:"根據即時天氣生成",
+    forecast:"未來 5 天", forecastNote:"每日最高 / 最低溫", outfit:"智慧穿搭推薦", outfitNote:"依天氣 × 風格生成完整搭配",
+    styles:{all:"全部風格",daily:"Daily 日常",minimal:"日系極簡",smart:"Smart Casual",workwear:"日系工裝"},
+    styleNames:{daily:"日常休閒",minimal:"日系極簡",smart:"簡約通勤",workwear:"日系工裝"},
+    lookDesc:"依照目前天氣調整的完整搭配", weatherTip:"穿搭提醒", tempCold:"天氣偏冷，建議增加保暖層次。", tempMild:"氣溫舒適，適合輕層次穿搭。", tempWarm:"氣溫較暖，選擇透氣、輕量單品。", rainTip:"有降雨可能，建議攜帶雨傘並選擇防潑水鞋款。", windTip:"風勢較強，外層建議選擇防風材質。", uvTip:"紫外線偏強，建議增加遮陽配件。",
+    itemLabels:{top:"上衣",outer:"外套",bottom:"褲裝",shoes:"鞋履",accessory:"配件"},
     feels:"體感溫度", noCity:"找不到這個城市，請嘗試英文城市名稱。", failed:"天氣資料載入失敗，請稍後再試。",
     source:"天氣資料 · Open-Meteo", footer:"天氣資料由 Open-Meteo 提供 · 免費非商業使用條款請參閱官方網站",
     days:["週日","週一","週二","週三","週四","週五","週六"],
@@ -234,7 +272,11 @@ const i18n = {
     time:"当地时间", humidity:"湿度", wind:"风速", rain:"降水量", uv:"紫外线",
     locate:"当前位置", locating:"正在获取位置…", locationDenied:"无法获取位置，请允许浏览器使用定位功能。",
     hourly:"未来 24 小时", hourlyNote:"逐时温度 / 降雨概率",
-    forecast:"未来 5 天", forecastNote:"每日最高 / 最低温", outfit:"今日穿搭建议", outfitNote:"根据实时天气生成",
+    forecast:"未来 5 天", forecastNote:"每日最高 / 最低温", outfit:"智能穿搭推荐", outfitNote:"根据天气 × 风格生成完整搭配",
+    styles:{all:"全部风格",daily:"Daily 日常",minimal:"日系极简",smart:"Smart Casual",workwear:"日系工装"},
+    styleNames:{daily:"日常休闲",minimal:"日系极简",smart:"简约通勤",workwear:"日系工装"},
+    lookDesc:"根据当前天气调整的完整搭配", weatherTip:"穿搭提醒", tempCold:"天气偏冷，建议增加保暖层次。", tempMild:"气温舒适，适合轻层次穿搭。", tempWarm:"气温较暖，选择透气、轻量单品。", rainTip:"可能降雨，建议携带雨伞并选择防泼水鞋款。", windTip:"风力较强，外层建议选择防风材质。", uvTip:"紫外线较强，建议增加遮阳配件。",
+    itemLabels:{top:"上衣",outer:"外套",bottom:"裤装",shoes:"鞋履",accessory:"配件"},
     feels:"体感温度", noCity:"找不到这个城市，请尝试英文城市名称。", failed:"天气数据加载失败，请稍后再试。",
     source:"天气数据 · Open-Meteo", footer:"天气数据由 Open-Meteo 提供 · 免费非商业使用条款请参阅官方网站",
     days:["周日","周一","周二","周三","周四","周五","周六"],
@@ -251,7 +293,11 @@ const i18n = {
     time:"Local time", humidity:"Humidity", wind:"Wind", rain:"Precipitation", uv:"UV index",
     locate:"My location", locating:"Getting location…", locationDenied:"Location unavailable. Please allow location access in your browser.",
     hourly:"Next 24 Hours", hourlyNote:"Hourly temperature / precipitation chance",
-    forecast:"Next 5 Days", forecastNote:"Daily high / low", outfit:"Today's Outfit", outfitNote:"Based on live weather",
+    forecast:"Next 5 Days", forecastNote:"Daily high / low", outfit:"Smart Outfit Recommendations", outfitNote:"Complete looks based on weather × style",
+    styles:{all:"All Styles",daily:"Daily",minimal:"Japanese Minimal",smart:"Smart Casual",workwear:"Workwear"},
+    styleNames:{daily:"Daily Casual",minimal:"Japanese Minimal",smart:"Smart Casual",workwear:"Japanese Workwear"},
+    lookDesc:"A complete look adapted to current conditions", weatherTip:"Styling notes", tempCold:"It's cold. Add insulating layers to stay comfortable.", tempMild:"Comfortable temperatures are ideal for light layering.", tempWarm:"It's warm. Choose breathable, lightweight pieces.", rainTip:"Rain is possible. Bring an umbrella and choose water-resistant footwear.", windTip:"Wind is strong. Add a wind-resistant outer layer.", uvTip:"UV is elevated. Consider sun protection accessories.",
+    itemLabels:{top:"Top",outer:"Outerwear",bottom:"Bottoms",shoes:"Shoes",accessory:"Accessories"},
     feels:"Feels like", noCity:"City not found. Try an English city name.", failed:"Could not load weather. Please try again.",
     source:"Weather data · Open-Meteo", footer:"Weather data provided by Open-Meteo · See its website for free non-commercial terms",
     days:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],
@@ -265,6 +311,7 @@ const i18n = {
 };
 
 let language = "zh-TW";
+let selectedStyle = "all";
 let latestWeather = null;
 let clockTimer = null;
 
@@ -301,6 +348,11 @@ function applyLanguage(){
   document.getElementById("forecastNote").textContent=x.forecastNote;
   document.getElementById("outfitTitle").textContent=x.outfit;
   document.getElementById("outfitNote").textContent=x.outfitNote;
+  document.querySelectorAll(".style-chip").forEach(button => {
+    const key = button.dataset.style;
+    button.textContent = x.styles[key];
+    button.classList.toggle("active", key === selectedStyle);
+  });
   document.getElementById("sourceText").textContent=x.source;
   document.getElementById("footerText").textContent=x.footer;
   if(latestWeather) renderWeather(latestWeather);
@@ -380,30 +432,168 @@ function renderHourly(hourly, current, timezone){
   });
 }
 
-function renderOutfit(current, daily){
-  const x=t(), c=x.clothes, items=[];
-  const temp=current.apparent_temperature ?? current.temperature_2m;
-  if(temp < 10){ items.push(c.cold,c.layer,c.bottom); }
-  else if(temp < 18){ items.push(c.layer,c.bottom); }
-  else { items.push(c.warm,c.bottom); }
-  if((current.precipitation ?? 0) > 0.1 || (daily.precipitation_probability_max?.[0] ?? 0) >= 40) items.unshift(c.rain);
-  if((current.wind_speed_10m ?? 0) >= 30) items.push(c.wind);
-  if((daily.uv_index_max?.[0] ?? 0) >= 6) items.push(c.sun);
-  const root=document.getElementById("outfitList");
-  root.innerHTML="";
-  items.forEach(([title,description,icon])=>{
-    const el=document.createElement("div");
-    el.className="outfit-item";
-    const symbol=document.createElement("span");
-    symbol.className="outfit-icon"; symbol.textContent=icon;
-    const body=document.createElement("div");
-    const heading=document.createElement("div"); heading.className="outfit-title"; heading.textContent=title;
-    const copy=document.createElement("div"); copy.className="outfit-text"; copy.textContent=description;
-    body.append(heading,copy); el.append(symbol,body); root.append(el);
-  });
+
+const OUTFIT_CATALOG = {
+  daily: {
+    colors:["#d9d1c4","#6e7f83","#394653"],
+    top:{icon:"👕",zh:"厚磅純棉長袖上衣",en:"Heavyweight cotton long-sleeve tee"},
+    outer:{icon:"🧥",zh:"休閒教練外套",en:"Casual coach jacket"},
+    bottom:{icon:"👖",zh:"寬鬆直筒牛仔褲",en:"Relaxed straight-leg denim"},
+    shoes:{icon:"👟",zh:"簡約復古運動鞋",en:"Minimal retro sneakers"},
+    accessory:{icon:"🧢",zh:"棒球帽／簡約托特包",en:"Cap / minimal tote bag"}
+  },
+  minimal: {
+    colors:["#e7e0d4","#a8a095","#34383d"],
+    top:{icon:"🧶",zh:"米白色細針織衫",en:"Off-white fine-knit sweater"},
+    outer:{icon:"🧥",zh:"俐落羊毛短大衣",en:"Clean-cut short wool coat"},
+    bottom:{icon:"👖",zh:"炭灰色寬直筒西褲",en:"Charcoal wide straight trousers"},
+    shoes:{icon:"👞",zh:"黑色簡約皮鞋",en:"Minimal black leather shoes"},
+    accessory:{icon:"🧣",zh:"低彩度圍巾／皮革斜背包",en:"Muted scarf / leather crossbody"}
+  },
+  smart: {
+    colors:["#d7d2c8","#53616c","#242d38"],
+    top:{icon:"👔",zh:"牛津紡襯衫或細針織 Polo",en:"Oxford shirt or fine-knit polo"},
+    outer:{icon:"🧥",zh:"單排扣大衣／結構感西裝外套",en:"Single-breasted coat / tailored blazer"},
+    bottom:{icon:"👖",zh:"打褶錐形或直筒長褲",en:"Pleated tapered or straight trousers"},
+    shoes:{icon:"👞",zh:"德比鞋或乾淨皮革球鞋",en:"Derby shoes or clean leather sneakers"},
+    accessory:{icon:"⌚",zh:"簡約腕錶／皮帶",en:"Minimal watch / leather belt"}
+  },
+  workwear: {
+    colors:["#c5b79f","#66705e","#343b3b"],
+    top:{icon:"👕",zh:"厚磅素色口袋 T 恤／華夫格上衣",en:"Heavyweight pocket tee / waffle-knit top"},
+    outer:{icon:"🧥",zh:"軍綠色工裝外套",en:"Olive utility jacket"},
+    bottom:{icon:"👖",zh:"寬鬆軍褲或原色直筒牛仔褲",en:"Relaxed fatigue pants or raw straight denim"},
+    shoes:{icon:"🥾",zh:"黑色 8 孔馬丁靴／工裝靴",en:"Black 8-eyelet Docs / work boots"},
+    accessory:{icon:"🎒",zh:"帆布斜背包／針織帽",en:"Canvas crossbody / beanie"}
+  }
+};
+
+function weatherAdjustedLook(base, temp, rain, wind, uv, key){
+  const zh = language !== "en";
+  const copy = item => zh ? item.zh : item.en;
+  const result = {
+    top:copy(base.top),
+    outer:copy(base.outer),
+    bottom:copy(base.bottom),
+    shoes:copy(base.shoes),
+    accessory:copy(base.accessory)
+  };
+
+  if(temp >= 23){
+    result.top = zh ? "透氣棉質短袖／亞麻襯衫" : "Breathable cotton tee / linen shirt";
+    result.outer = zh ? "可收納薄襯衫（備用）" : "Packable lightweight overshirt (optional)";
+    result.accessory = zh ? "遮陽帽／太陽眼鏡" : "Sun hat / sunglasses";
+  } else if(temp >= 17){
+    result.top = zh ? "長袖 T 恤／輕薄針織" : "Long-sleeve tee / lightweight knit";
+    result.outer = zh ? "輕量襯衫外套／薄夾克" : "Light overshirt / thin jacket";
+  } else if(temp >= 10){
+    result.top = zh ? "中厚度長袖／針織上衣" : "Midweight long-sleeve / knit top";
+    result.outer = zh ? "有內裡夾克／中等厚度外套" : "Lined jacket / midweight coat";
+    result.accessory = zh ? "薄圍巾（視風勢）" : "Light scarf (depending on wind)";
+  } else {
+    result.top = zh ? "保暖針織衫／刷毛衛衣" : "Warm knitwear / fleece sweatshirt";
+    result.outer = zh ? "羽絨外套／厚羊毛大衣" : "Insulated puffer / heavy wool coat";
+    result.accessory = zh ? "圍巾＋保暖帽" : "Scarf + warm beanie";
+  }
+
+  if(rain >= 40){
+    result.outer = zh ? "防潑水外套／防水風衣" : "Water-resistant jacket / rain shell";
+    result.shoes = zh ? "防滑防潑水鞋款" : "Water-resistant shoes with grippy soles";
+    result.accessory = zh ? "折疊傘／防水包" : "Compact umbrella / water-resistant bag";
+  }
+  if(wind >= 30 && rain < 40){
+    result.outer = zh ? "防風夾克／有領防風外套" : "Wind-resistant jacket / shell";
+  }
+  if(uv >= 6 && temp >= 17){
+    result.accessory = zh ? "遮陽帽／太陽眼鏡／防曬用品" : "Sun hat / sunglasses / sunscreen";
+  }
+  return result;
 }
+
+function outfitIllustration(style, colors, weather){
+  const [topColor, outerColor, bottomColor] = colors;
+  const rain = weather.rain >= 40;
+  const cold = weather.temp < 10;
+  const outerPath = style === "workwear"
+    ? `<path d="M100 60 L125 48 L145 68 L158 120 L143 130 L137 103 L137 178 L83 178 L83 103 L77 130 L62 120 L75 68 L95 48 Z" fill="${outerColor}" stroke="#26313c" stroke-width="2"/><path d="M95 49 L110 70 L125 49 L119 92 L101 92 Z" fill="${topColor}" opacity=".95"/><path d="M110 70 L110 176" stroke="#d8d0c4" stroke-width="2"/><rect x="87" y="112" width="15" height="17" rx="2" fill="none" stroke="#d8d0c4"/><rect x="118" y="112" width="15" height="17" rx="2" fill="none" stroke="#d8d0c4"/>`
+    : `<path d="M100 60 L125 48 L145 68 L158 120 L143 130 L137 103 L137 178 L83 178 L83 103 L77 130 L62 120 L75 68 L95 48 Z" fill="${outerColor}" stroke="#26313c" stroke-width="2"/><path d="M95 49 L110 70 L125 49 L119 92 L101 92 Z" fill="${topColor}" opacity=".95"/><path d="M110 70 L110 176" stroke="#f2eee7" stroke-width="2" opacity=".7"/>`;
+  const pants = `<path d="M84 174 L136 174 L132 244 L116 244 L109 195 L102 244 L86 244 Z" fill="${bottomColor}" stroke="#26313c" stroke-width="2"/><path d="M110 180 L110 242" stroke="#e8e2d8" stroke-width="1.5" opacity=".55"/>`;
+  const footwear = `<path d="M84 241 L101 241 L101 250 L76 254 Q70 253 73 247 Z" fill="#242a31"/><path d="M116 241 L133 241 L144 248 Q147 253 139 254 L113 251 Z" fill="#242a31"/>`;
+  const details = rain
+    ? `<path d="M177 84 Q197 67 217 84" fill="none" stroke="#4c81b7" stroke-width="4" stroke-linecap="round"/><path d="M197 84 L197 135" stroke="#4c81b7" stroke-width="3"/><path d="M184 94 L197 77 L210 94" fill="none" stroke="#4c81b7" stroke-width="3"/>`
+    : cold
+      ? `<path d="M93 72 Q110 88 127 72" fill="none" stroke="#d8c7a7" stroke-width="8" stroke-linecap="round"/>`
+      : `<circle cx="197" cy="91" r="18" fill="#e7c77e" opacity=".8"/><path d="M197 65 V58 M197 124 V117 M171 91 H164 M230 91 H223" stroke="#d8a94d" stroke-width="3" stroke-linecap="round"/>`;
+  return `<svg viewBox="0 0 280 270" role="img" aria-label="Outfit illustration">
+    <defs><linearGradient id="bg-${style}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffffff" stop-opacity=".65"/><stop offset="1" stop-color="#8da9bf" stop-opacity=".18"/></linearGradient></defs>
+    <rect x="7" y="7" width="266" height="256" rx="24" fill="url(#bg-${style})"/>
+    <ellipse cx="110" cy="253" rx="54" ry="7" fill="#26313c" opacity=".12"/>
+    <circle cx="110" cy="30" r="17" fill="#d8b49a"/>
+    <path d="M94 27 Q98 4 120 14 Q132 24 123 34 Q118 20 102 24 Z" fill="#353333"/>
+    ${outerPath}${pants}${footwear}${details}
+    <text x="197" y="218" text-anchor="middle" font-size="10" fill="#344253" font-family="Arial" font-weight="700">${style.toUpperCase()}</text>
+  </svg>`;
+}
+
+function buildLook(style, current, daily){
+  const base = OUTFIT_CATALOG[style];
+  const temp = current.apparent_temperature ?? current.temperature_2m;
+  const rain = Math.max(current.precipitation_probability ?? 0, daily.precipitation_probability_max?.[0] ?? 0);
+  const wind = current.wind_speed_10m ?? 0;
+  const uv = daily.uv_index_max?.[0] ?? 0;
+  const items = weatherAdjustedLook(base, temp, rain, wind, uv, style);
+  const labels = t().itemLabels;
+  const title = t().styleNames[style];
+  const desc = t().lookDesc;
+  const zh = language !== "en";
+  const tags = [
+    `${Math.round(temp)}°C`,
+    rain >= 40 ? (zh ? "有雨" : "Rain-ready") : (zh ? "日常天氣" : "Everyday weather"),
+    wind >= 30 ? (zh ? "防風" : "Wind protection") : (zh ? "舒適層次" : "Light layering")
+  ];
+  return `<article class="look-card">
+    <div class="look-art">${outfitIllustration(style, base.colors, {temp,rain,wind,uv})}</div>
+    <div class="look-content">
+      <div class="look-kicker">${title}</div>
+      <div class="look-title">${zh ? "完整穿搭提案" : "Complete outfit idea"}</div>
+      <div class="look-description">${desc}</div>
+      <div class="look-tags">${tags.map(tag=>`<span class="look-tag">${tag}</span>`).join("")}</div>
+      <div class="look-items">
+        <div class="look-item"><span>${base.top.icon}</span><div><strong>${labels.top}</strong>${items.top}</div></div>
+        <div class="look-item"><span>${base.outer.icon}</span><div><strong>${labels.outer}</strong>${items.outer}</div></div>
+        <div class="look-item"><span>${base.bottom.icon}</span><div><strong>${labels.bottom}</strong>${items.bottom}</div></div>
+        <div class="look-item"><span>${base.shoes.icon}</span><div><strong>${labels.shoes}</strong>${items.shoes}</div></div>
+        <div class="look-item"><span>${base.accessory.icon}</span><div><strong>${labels.accessory}</strong>${items.accessory}</div></div>
+      </div>
+    </div>
+  </article>`;
+}
+
+function renderOutfit(current, daily){
+  const temp = current.apparent_temperature ?? current.temperature_2m;
+  const rain = Math.max(current.precipitation_probability ?? 0, daily.precipitation_probability_max?.[0] ?? 0);
+  const wind = current.wind_speed_10m ?? 0;
+  const uv = daily.uv_index_max?.[0] ?? 0;
+  const selected = selectedStyle === "all" ? Object.keys(OUTFIT_CATALOG) : [selectedStyle];
+  document.querySelectorAll(".style-chip").forEach(button => {
+    button.classList.toggle("active", button.dataset.style === selectedStyle);
+  });
+  document.getElementById("outfitGrid").innerHTML = selected.map(style => buildLook(style,current,daily)).join("");
+
+  const notes = [];
+  if(temp < 10) notes.push(t().tempCold);
+  else if(temp < 18) notes.push(t().tempMild);
+  else notes.push(t().tempWarm);
+  if(rain >= 40) notes.push(t().rainTip);
+  if(wind >= 30) notes.push(t().windTip);
+  if(uv >= 6) notes.push(t().uvTip);
+  document.getElementById("weatherTip").textContent = `${t().weatherTip}：${notes.join(" ")}`;
+}
+
 function renderWeather(data){
   const {place, weather}=data, current=weather.current, daily=weather.daily;
+  const hourIndex = (weather.hourly?.time || []).findIndex(value => value.slice(0,13) === String(current.time || "").slice(0,13));
+  current.precipitation_probability = hourIndex >= 0 ? weather.hourly.precipitation_probability?.[hourIndex] : 0;
   const [icon,description]=weatherInfo(current.weather_code);
   document.getElementById("cityName").textContent=[place.name,place.country].filter(Boolean).join(", ");
   document.getElementById("condition").textContent=description;
@@ -527,6 +717,15 @@ async function loadCurrentLocation(){
 
 document.getElementById("searchForm").addEventListener("submit",handleSearch);
 document.getElementById("locationButton").addEventListener("click",loadCurrentLocation);
+document.getElementById("styleControls").addEventListener("click",event=>{
+  const button=event.target.closest("[data-style]");
+  if(!button) return;
+  selectedStyle=button.dataset.style;
+  document.querySelectorAll(".style-chip").forEach(item=>{
+    item.classList.toggle("active",item===button);
+  });
+  if(latestWeather) renderOutfit(latestWeather.weather.current,latestWeather.weather.daily);
+});
 document.getElementById("language").addEventListener("change",event=>{
   language=event.target.value;
   applyLanguage();
