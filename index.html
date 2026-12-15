@@ -615,20 +615,32 @@ async function searchCity(name){
   const input = name.trim();
   const normalized = input.toLocaleLowerCase();
 
-  // Known aliases are pinned to their intended country so the same city
-  // resolves to the same coordinates regardless of Chinese/English input.
+  // Normalize supported Chinese aliases to the indexed English place name.
+  // Open-Meteo's geocoder can return no match for short native-script names,
+  // so query the canonical romanized name while retaining a country filter.
   const cityAliases = {
-    "weifang":"CN", "潍坊":"CN", "濰坊":"CN",
-    "tokyo":"JP", "東京":"JP", "东京":"JP",
-    "seattle":"US", "taipei":"TW", "台北":"TW",
-    "shanghai":"CN", "上海":"CN", "london":"GB", "paris":"FR",
-    "new york":"US"
+    "weifang": { countryCode:"CN", query:"Weifang" },
+    "潍坊": { countryCode:"CN", query:"Weifang" },
+    "濰坊": { countryCode:"CN", query:"Weifang" },
+    "tokyo": { countryCode:"JP", query:"Tokyo" },
+    "東京": { countryCode:"JP", query:"Tokyo" },
+    "东京": { countryCode:"JP", query:"Tokyo" },
+    "seattle": { countryCode:"US", query:"Seattle" },
+    "taipei": { countryCode:"TW", query:"Taipei" },
+    "台北": { countryCode:"TW", query:"Taipei" },
+    "shanghai": { countryCode:"CN", query:"Shanghai" },
+    "上海": { countryCode:"CN", query:"Shanghai" },
+    "london": { countryCode:"GB", query:"London" },
+    "paris": { countryCode:"FR", query:"Paris" },
+    "new york": { countryCode:"US", query:"New York" }
   };
+  const alias = cityAliases[normalized];
+  const queryName = alias?.query || input;
+  const countryCode = alias?.countryCode;
   const params = {
-    name:input, count:"10",
+    name:queryName, count:"10",
     language:"en", format:"json"
   };
-  const countryCode = cityAliases[normalized];
   if(countryCode) params.countryCode = countryCode;
 
   const url = new URL(GEO_API);
@@ -648,8 +660,9 @@ async function searchCity(name){
 
   // Prefer exact city-name matches; otherwise choose the most relevant
   // result from the requested country, never an unrelated first result.
+  const expectedName = queryName.toLocaleLowerCase();
   const exact = candidates.find(item =>
-    (item.name || "").toLocaleLowerCase() === normalized
+    (item.name || "").toLocaleLowerCase() === expectedName
   );
   const selected = exact || candidates[0];
 
